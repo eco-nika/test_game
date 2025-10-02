@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>별똥별 잡기</title>
+<style>
+  :root{
+    --bg:#121826;
+    --panel:#1b2437;
+    --accent:#ffd25e;
+    --accent-2:#7cf0ff;
+    --text:#eaf2ff;
+    --muted:#9db0d1;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;background:var(--bg);
+    font-family: ui-rounded, system-ui, -apple-system, Segoe UI, Roboto, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+    color:var(--text); user-select:none; overflow:hidden;
+  }
+  /* UI */
+  .hud{
+    position:fixed; inset:12px auto auto 12px;
+    display:flex; gap:10px; align-items:center; z-index:3;
+    background:rgba(27,36,55,.7); border:2px solid #2b3855;
+    border-radius:10px; padding:8px 12px; box-shadow:0 4px 0 #0a0e18;
+    image-rendering:pixelated;
+  }
+  .stat{
+    padding:6px 10px; border:2px solid #2b3855; border-radius:8px;
+    background:#0f1626; box-shadow:inset 0 2px 0 #0a0e18;
+    min-width:84px; text-align:center; font-weight:700; letter-spacing:.5px;
+  }
+  .btn{
+    cursor:pointer; padding:8px 14px; border:2px solid #2b3855; border-radius:8px;
+    background:linear-gradient(#233256,#1b2642); color:var(--text);
+    font-weight:800; text-transform:uppercase; box-shadow:0 4px 0 #0a0e18;
+    transition:transform .05s;
+  }
+  .btn:active{ transform:translateY(2px); box-shadow:0 2px 0 #0a0e18; }
+  .hint{ color:var(--muted); font-size:12px; margin-left:2px }
+
+  /* 게임 영역 */
+  #game{
+    position:relative; width:100vw; height:100vh; overflow:hidden;
+    background:
+      radial-gradient(1200px 700px at 70% -10%, rgba(124,240,255,.08), transparent 60%),
+      radial-gradient(900px 600px at 20% -10%, rgba(255,210,94,.07), transparent 60%),
+      var(--bg);
+  }
+  /* 반짝이는 작은 별 배경 */
+  .twinkle{
+    position:absolute; width:2px; height:2px; background:#ffffffa0; border-radius:1px; z-index:0;
+    animation: twinkle 2.2s infinite ease-in-out;
+  }
+  @keyframes twinkle{
+    0%,100%{ opacity:.2; transform:scale(1)}
+    50%{ opacity:1; transform:scale(1.6)}
+  }
+
+  /* 떨어지는 별 (픽셀 도트 스타일) */
+  .star{
+    position:absolute; width:10px; height:10px; z-index:2; cursor:pointer;
+    /* 숨은 본체 1픽셀. box-shadow로 픽셀 아트 별 만들기 */
+    background:transparent;
+    /* 픽셀 윤곽 */
+    box-shadow:
+      /* 중앙 십자 (밝은 노랑)*/
+      0 0 0 1px transparent,
+      0 -1px 0 0 #ffe27a,
+      0 1px 0 0 #ffe27a,
+      -1px 0 0 0 #ffe27a,
+      1px 0 0 0 #ffe27a,
+      /* 대각선 포인트 */
+      -1px -1px 0 0 #ffd25e,
+      1px -1px 0 0 #ffd25e,
+      -1px 1px 0 0 #ffd25e,
+      1px 1px 0 0 #ffd25e,
+      /* 중심 코어 */
+      0 0 0 0 #fff59d;
+    image-rendering:pixelated;
+    filter: drop-shadow(0 0 6px rgba(255,210,94,.9));
+    transform:translate(-50%, -50%) scale(1.6);
+    animation: fall linear forwards;
+  }
+  @keyframes fall{
+    to{ transform:translate(var(--x,0), calc(100vh + 10px)) scale(1.6) }
+  }
+
+  /* 꼬리 효과 */
+  .trail{
+    position:absolute; width:2px; height:2px; background:rgba(255,210,94,.4); border-radius:1px; z-index:1;
+    filter: blur(0.5px);
+    animation: trail .35s linear forwards;
+  }
+  @keyframes trail{
+    from{ opacity:.9 }
+    to{ opacity:0; transform:translateY(16px) }
+  }
+
+  /* “Make a wish!” 플로팅 텍스트 */
+  .wish{
+    position:fixed; left:50%; top:60%;
+    transform:translate(-50%,-50%); pointer-events:none;
+    color:#fff7c2; text-shadow:0 0 10px rgba(255,210,94,.9), 0 0 2px #000;
+    font-weight:900; letter-spacing:.5px;
+    padding:6px 10px; border:2px solid #58460f; border-radius:10px;
+    background:rgba(34,28,10,.6); backdrop-filter:saturate(120%) blur(2px);
+    animation:wish .8s ease-out forwards;
+  }
+  @keyframes wish{
+    0%{ opacity:0; transform:translate(-50%,-30%) scale(.9) }
+    20%{ opacity:1; transform:translate(-50%,-50%) scale(1) }
+    100%{ opacity:0; transform:translate(-50%,-80%) scale(1.05) }
+  }
+
+  /* 종료 오버레이 */
+  .over{
+    position:fixed; inset:0; display:none; place-items:center; z-index:4;
+    background:rgba(0,0,0,.55);
+  }
+  .card{
+    background:var(--panel); border:2px solid #2b3855; border-radius:14px;
+    padding:20px; text-align:center; width:min(90vw, 360px);
+    box-shadow:0 10px 0 #0a0e18; image-rendering:pixelated;
+  }
+  .title{ font-weight:900; font-size:22px; margin:0 0 8px }
+  .score-big{ font-size:40px; font-weight:900; color:var(--accent) }
+  .sub{ color:var(--muted); margin:8px 0 16px }
+  .over .btn{ width:100% }
+
+  /* 접근성: 포커스 링 */
+  .btn:focus-visible{ outline:3px solid var(--accent-2); outline-offset:2px }
+</style>
+</head>
+<body>
+  <div class="hud" aria-live="polite">
+    <div class="stat" id="timer">⏱ 20s</div>
+    <div class="stat" id="score">⭐ 0</div>
+    <button class="btn" id="startBtn" type="button">Start</button>
+    <span class="hint">별을 클릭해 점수+</span>
+  </div>
+
+  <div id="game" aria-label="게임 화면" role="application"></div>
+
+  <div class="over" id="over">
+    <div class="card">
+      <p class="title">Time’s up</p>
+      <p class="sub">최종 점수</p>
+      <div class="score-big" id="finalScore">0</div>
+      <div style="height:10px"></div>
+      <button class="btn" id="restartBtn" type="button">Replay</button>
+    </div>
+  </div>
+
+<script>
+(() => {
+  const game = document.getElementById('game');
+  const timerEl = document.getElementById('timer');
+  const scoreEl = document.getElementById('score');
+  const startBtn = document.getElementById('startBtn');
+  const over = document.getElementById('over');
+  const finalScoreEl = document.getElementById('finalScore');
+  const restartBtn = document.getElementById('restartBtn');
+
+  const GAME_TIME = 20; // seconds
+  let spawning = null;    // spawn interval id
+  let ticking  = null;    // timer interval id
+  let active = false;
+  let timeLeft = GAME_TIME;
+  let score = 0;
